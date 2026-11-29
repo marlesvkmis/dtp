@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Алгоритм действий при ДТП</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --success: #27ae60;
+            --danger: #e74c3c;
+            --bg: #ecf0f1;
+            --card-bg: #ffffff;
+            --text: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .container {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            max-width: 600px;
+            width: 100%;
+            transition: all 0.3s ease;
+        }
+
+        .step-indicator {
+            font-size: 0.9em;
+            color: #7f8c8d;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: bold;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: var(--primary);
+            font-size: 1.4em;
+            line-height: 1.3;
+        }
+
+        .content {
+            font-size: 1.1em;
+            line-height: 1.6;
+            margin-bottom: 25px;
+            white-space: pre-wrap;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px 20px;
+            font-size: 1em;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+            color: white;
+            min-width: 120px;
+        }
+
+        button:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .btn-yes { background-color: var(--success); }
+        .btn-no { background-color: var(--danger); }
+        .btn-next { background-color: #3498db; }
+        .btn-restart { background-color: #95a5a6; }
+
+        .hidden { display: none; }
+
+        .info-block {
+            background-color: #e8f4f8;
+            border-left: 5px solid #3498db;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+        
+        .warning-block {
+            background-color: #fcf3cf;
+            border-left: 5px solid #f1c40f;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+
+        .success-block {
+            background-color: #d4edda;
+            border-left: 5px solid var(--success);
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container" id="app">
+    <div class="step-indicator" id="step-indicator">Шаг 1</div>
+    <h2 id="title">В ДТП есть пострадавшие?</h2>
+    <div class="content" id="content"></div>
+    <div class="buttons" id="buttons"></div>
+</div>
+
+<script>
+    // Структура алгоритма
+    const algorithm = {
+        start: {
+            title: "В ДТП есть пострадавшие?",
+            content: "Нажмите «Да», если есть пострадавшие, или «Нет», если пострадавших нет.",
+            yes: "injured",
+            no: "no_injured",
+            step: "Шаг 1"
+        },
+        // Ветка ЕСТЬ ПОСТРАДАВШИЕ
+        injured: {
+            title: "Есть пострадавшие",
+            content: "1. Вызвать скорую медицинскую помощь и полицию.\n2. Пока едет скорая помощь, оказать первую помощь пострадавшим.",
+            next: "need_evac",
+            step: "Шаг 2 (Пострадавшие)"
+        },
+        need_evac: {
+            title: "Необходима срочная доставка пострадавших в больницу, а других ТС, кроме вашего, нет?",
+            yes: "evacuate",
+            no: "check_obstruction_injured",
+            step: "Шаг 3 (Пострадавшие)"
+        },
+        evacuate: {
+            title: "Доставка пострадавшего в больницу",
+            content: "Доставить пострадавшего в больницу и вернуться на место ДТП.",
+            next: "wait_police",
+            step: "Шаг 4 (Пострадавшие)"
+        },
+        check_obstruction_injured: {
+            title: "Создаются ли препятствия для движения других ТС?",
+            yes: "fix_and_clear_injured",
+            no: "wait_police",
+            step: "Шаг 4 (Пострадавшие)"
+        },
+        fix_and_clear_injured: {
+            title: "Фиксация и освобождение проезжей части",
+            content: "Зафиксировать положение ТС и предметов, имеющих отношение к ДТП, в том числе с помощью фото-видео съемки.\nОсвободить проезжую часть.",
+            next: "wait_police",
+            step: "Шаг 5 (Пострадавшие)"
+        },
+        wait_police: {
+            title: "Ожидание полиции",
+            content: "Дождаться сотрудников полиции на месте ДТП.",
+            next: "finish",
+            step: "Шаг 6 (Пострадавшие)"
+        },
+
+        // Ветка ПОСТРАДАВШИХ НЕТ
+        no_injured: {
+            title: "Пострадавших нет",
+            content: "Создаются ли препятствия для движения других ТС?",
+            yes: "fix_and_clear_no_injured",
+            no: "check_disagreement",
+            step: "Шаг 2 (Без пострадавших)"
+        },
+        fix_and_clear_no_injured: {
+            title: "Фиксация и освобождение проезжей части",
+            content: "Зафиксировать положение ТС и предметов, имеющих отношение к ДТП, в том числе с помощью фото-видео съемки.\nОсвободить проезжую часть.",
+            next: "check_disagreement",
+            step: "Шаг 3 (Без пострадавших)"
+        },
+        check_disagreement: {
+            title: "Оценка ущерба или обстоятельства ДТП вызывают разногласия?",
+            yes: "call_police",
+            no: "check_osago",
+            step: "Шаг 4 (Без пострадавших)"
+        },
+        call_police: {
+            title: "Разногласия",
+            content: "Записать данные очевидцев ДТП, позвонить в полицию.\nПосле этого действовать согласно полученным инструкциям.",
+            next: "finish",
+            step: "Шаг 5 (Без пострадавших)"
+        },
+        check_osago: {
+            title: "Повреждены только два ТС и оба застрахованы по ОСАГО?",
+            yes: "europrotocol",
+            no: "check_wait_police",
+            step: "Шаг 5 (Без пострадавших)"
+        },
+        europrotocol: {
+            title: "Европротокол",
+            content: "Самостоятельно заполнить извещение о ДТП (Европротокол).\nФиксация обстоятельств ДТП с помощью фото/видео фиксации и с помощью специального мобильного приложения.",
+            next: "finish",
+            step: "Шаг 6 (Без пострадавших)"
+        },
+        check_wait_police: {
+            title: "Указано дождаться полиции?",
+            yes: "wait_police_no_injured",
+            no: "go_to_post",
+            step: "Шаг 6 (Без пострадавших)"
+        },
+        wait_police_no_injured: {
+            title: "Ожидание полиции",
+            content: "Дождаться сотрудников полиции на месте ДТП.",
+            next: "finish",
+            step: "Шаг 7 (Без пострадавших)"
+        },
+        go_to_post: {
+            title: "Оформление на посту ГИБДД",
+            content: "Зафиксировать положение ТС и предметов, имеющих отношение к ДТП, в том числе с помощью фото-видео съемки.\nПрибыть для оформления ДТП на пост ГИБДД.",
+            next: "finish",
+            step: "Шаг 7 (Без пострадавших)"
+        },
+
+        // Завершение
+        finish: {
+            title: "Завершение действий",
+            content: "Вы завершили алгоритм действий при ДТП. Будьте внимательны и осторожны на дороге!",
+            restart: true,
+            step: "Финал"
+        }
+    };
+
+    let currentStep = 'start';
+
+    function renderStep(stepKey) {
+        const step = algorithm[stepKey];
+        const titleEl = document.getElementById('title');
+        const contentEl = document.getElementById('content');
+        const buttonsEl = document.getElementById('buttons');
+        const stepIndicatorEl = document.getElementById('step-indicator');
+
+        // Очистка
+        titleEl.innerHTML = '';
+        contentEl.innerHTML = '';
+        buttonsEl.innerHTML = '';
+
+        if (step.step) {
+            stepIndicatorEl.textContent = step.step;
+            stepIndicatorEl.style.display = 'block';
+        } else {
+            stepIndicatorEl.style.display = 'none';
+        }
+
+        titleEl.textContent = step.title;
+
+        // Оформление контента в зависимости от типа шага
+        if (step.content) {
+            const contentDiv = document.createElement('div');
+            contentDiv.textContent = step.content;
+            
+            // Добавляем классы для красоты
+            if (stepKey === 'finish') {
+                contentDiv.className = 'success-block';
+            } else if (stepKey.includes('injured') || stepKey.includes('evacuate')) {
+                contentDiv.className = 'warning-block';
+            } else {
+                contentDiv.className = 'info-block';
+            }
+            contentEl.appendChild(contentDiv);
+        }
+
+        // Генерация кнопок
+        if (step.restart) {
+            const btnRestart = document.createElement('button');
+            btnRestart.className = 'btn-restart';
+            btnRestart.textContent = 'Начать заново';
+            btnRestart.onclick = () => navigateTo('start');
+            buttonsEl.appendChild(btnRestart);
+        } else {
+            if (step.yes !== undefined) {
+                const btnYes = document.createElement('button');
+                btnYes.className = 'btn-yes';
+                btnYes.textContent = 'Да';
+                btnYes.onclick = () => navigateTo(step.yes);
+                buttonsEl.appendChild(btnYes);
+            }
+            if (step.no !== undefined) {
+                const btnNo = document.createElement('button');
+                btnNo.className = 'btn-no';
+                btnNo.textContent = 'Нет';
+                btnNo.onclick = () => navigateTo(step.no);
+                buttonsEl.appendChild(btnNo);
+            }
+            if (step.next !== undefined) {
+                const btnNext = document.createElement('button');
+                btnNext.className = 'btn-next';
+                btnNext.textContent = 'Далее';
+                btnNext.onclick = () => navigateTo(step.next);
+                buttonsEl.appendChild(btnNext);
+            }
+        }
+    }
+
+    function navigateTo(stepKey) {
+        if (algorithm[stepKey]) {
+            currentStep = stepKey;
+            renderStep(currentStep);
+        } else {
+            console.error('Шаг не найден:', stepKey);
+        }
+    }
+
+    // Инициализация
+    renderStep(currentStep);
+</script>
+
+</body>
+</html>
